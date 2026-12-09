@@ -100,6 +100,11 @@ Optional:
             - wednesday_schedule (optional, block):
                 - count (required)
                 - time (required)
+    - timeouts (block):
+        - create (optional)
+        - delete (optional)
+        - read (optional)
+        - update (optional)
 EOT
 
   type = map(object({
@@ -230,6 +235,12 @@ EOT
         })))
       }))
     }))
+    timeouts = optional(object({
+      create = optional(string)
+      delete = optional(string)
+      read   = optional(string)
+      update = optional(string)
+    }))
   }))
   validation {
     condition = alltrue([
@@ -247,5 +258,454 @@ EOT
     ])
     error_message = "Each image list must contain at least 1 items"
   }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        (can(regex("^[a-zA-Z0-9][a-zA-Z0-9-.]{1,42}[a-zA-Z0-9-]$", v.name)))
+      )
+    ])
+    error_message = "all of: `name` can only include alphanumeric characters, periods (.) and hyphens (-). It must also start with alphanumeric characters and cannot end with periods (.) and length between 3 and 44."
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        length(v.resource_group_name) <= 90
+      )
+    ])
+    error_message = "[from resourcegroups.ValidateName: invalid when len(value) > 90]"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        !endswith(v.resource_group_name, ".")
+      )
+    ])
+    error_message = "[from resourcegroups.ValidateName: must not end with \".\"]"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        length(v.resource_group_name) != 0
+      )
+    ])
+    error_message = "[from resourcegroups.ValidateName: invalid when len(value) == 0]"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        can(regex("^[-\\w._()]+$", v.resource_group_name))
+      )
+    ])
+    error_message = "[from resourcegroups.ValidateName: must match ^[-\\w._()]+$]"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        alltrue([for item in v.azure_devops_organization.organization : ((can(regex("[a-zA-Z0-9]$", item.url))))])
+      )
+    ])
+    error_message = "all of: url must end with a letter or number (1 further check(s) enforced by the provider, not mirrored here)"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        alltrue([for item in v.azure_devops_organization.organization : (item.parallelism >= 1 && item.parallelism <= 10000)])
+      )
+    ])
+    error_message = "must be between 1 and 10000"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        alltrue([for item in v.azure_devops_organization.organization : (item.projects == null || (alltrue([for x in item.projects : (length(x) >= 1 && length(x) <= 64) && (can(regex("^[^_.]", x))) && (can(regex("[^.]$", x))) && (can(regex("^[^\\\\/:*?\"'<>;#$*{}+=\\[\\]|,\\x00-\\x1F\\x7F]*$", x)))])))])
+      )
+    ])
+    error_message = "all of: must be between 1 and 64 characters; project name must not start with underscore or period; project name must not end with period; project name must not contain special characters: \\ / : * ? \" ' < > ; # $ * { } + = [ ] | , or control characters (1 further check(s) enforced by the provider, not mirrored here)"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.azure_devops_organization.permission == null || (contains(["CreatorOnly", "Inherit", "SpecificAccounts"], v.azure_devops_organization.permission.kind))
+      )
+    ])
+    error_message = "must be one of: CreatorOnly, Inherit, SpecificAccounts"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.maximum_concurrency >= 1 && v.maximum_concurrency <= 10000
+      )
+    ])
+    error_message = "must be between 1 and 10000"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        alltrue([for item in v.virtual_machine_scale_set_fabric.image : (item.aliases == null || (alltrue([for x in item.aliases : length(x) > 0])))])
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        alltrue([for item in v.virtual_machine_scale_set_fabric.image : (item.buffer == null || (can(regex("^(?:\\*|[0-9][0-9]?|100)$", item.buffer))))])
+      )
+    ])
+    error_message = "Buffer must be \"*\" or value between 0 and 100."
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        alltrue([for item in v.virtual_machine_scale_set_fabric.image : (item.well_known_image_name == null || (length(item.well_known_image_name) > 0))])
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        length(v.virtual_machine_scale_set_fabric.sku_name) > 0
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.virtual_machine_scale_set_fabric.os_disk_storage_account_type == null || (contains(["Premium", "Standard", "StandardSSD"], v.virtual_machine_scale_set_fabric.os_disk_storage_account_type))
+      )
+    ])
+    error_message = "must be one of: Premium, Standard, StandardSSD"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.virtual_machine_scale_set_fabric.security == null || (v.virtual_machine_scale_set_fabric.security.key_vault_management == null || (v.virtual_machine_scale_set_fabric.security.key_vault_management.certificate_store_location == null || (length(v.virtual_machine_scale_set_fabric.security.key_vault_management.certificate_store_location) > 0)))
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.virtual_machine_scale_set_fabric.security == null || (v.virtual_machine_scale_set_fabric.security.key_vault_management == null || (v.virtual_machine_scale_set_fabric.security.key_vault_management.certificate_store_name == null || (contains(["My", "Root"], v.virtual_machine_scale_set_fabric.security.key_vault_management.certificate_store_name))))
+      )
+    ])
+    error_message = "must be one of: My, Root"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.virtual_machine_scale_set_fabric.storage == null || (v.virtual_machine_scale_set_fabric.storage.caching == null || (contains(["ReadOnly", "ReadWrite"], v.virtual_machine_scale_set_fabric.storage.caching)))
+      )
+    ])
+    error_message = "must be one of: ReadOnly, ReadWrite"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.virtual_machine_scale_set_fabric.storage == null || (v.virtual_machine_scale_set_fabric.storage.disk_size_in_gb >= 1 && v.virtual_machine_scale_set_fabric.storage.disk_size_in_gb <= 32767)
+      )
+    ])
+    error_message = "must be between 1 and 32767"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.virtual_machine_scale_set_fabric.storage == null || (v.virtual_machine_scale_set_fabric.storage.drive_letter == null || (can(regex("^[FGHIJKLMNOPQRSTUVWXYZfghijklmnopqrstuvwxyz]$", v.virtual_machine_scale_set_fabric.storage.drive_letter))))
+      )
+    ])
+    error_message = "drive_letter must be a single letter and cannot be A, C, D, or E (case insensitive)"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.virtual_machine_scale_set_fabric.storage == null || (v.virtual_machine_scale_set_fabric.storage.storage_account_type == null || (contains(["Premium_LRS", "Premium_ZRS", "Standard_LRS", "StandardSSD_LRS", "StandardSSD_ZRS"], v.virtual_machine_scale_set_fabric.storage.storage_account_type)))
+      )
+    ])
+    error_message = "must be one of: Premium_LRS, Premium_ZRS, Standard_LRS, StandardSSD_LRS, StandardSSD_ZRS"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.identity == null || (contains(["UserAssigned"], v.identity.type))
+      )
+    ])
+    error_message = "must be one of: UserAssigned"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.stateful_agent == null || (v.stateful_agent.manual_resource_prediction == null || (v.stateful_agent.manual_resource_prediction.all_week_schedule == null || (v.stateful_agent.manual_resource_prediction.all_week_schedule >= 1)))
+      )
+    ])
+    error_message = "must be at least 1"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.stateful_agent == null || (v.stateful_agent.manual_resource_prediction == null || (v.stateful_agent.manual_resource_prediction.sunday_schedule == null || alltrue([for item in v.stateful_agent.manual_resource_prediction.sunday_schedule : (can(regex("^([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d$", item.time)))])))
+      )
+    ])
+    error_message = "must be a valid 24-hour time in format HH:MM:SS"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.stateful_agent == null || (v.stateful_agent.manual_resource_prediction == null || (v.stateful_agent.manual_resource_prediction.sunday_schedule == null || alltrue([for item in v.stateful_agent.manual_resource_prediction.sunday_schedule : (item.count >= 0)])))
+      )
+    ])
+    error_message = "must be at least 0"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.stateful_agent == null || (v.stateful_agent.manual_resource_prediction == null || (v.stateful_agent.manual_resource_prediction.monday_schedule == null || alltrue([for item in v.stateful_agent.manual_resource_prediction.monday_schedule : (can(regex("^([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d$", item.time)))])))
+      )
+    ])
+    error_message = "must be a valid 24-hour time in format HH:MM:SS"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.stateful_agent == null || (v.stateful_agent.manual_resource_prediction == null || (v.stateful_agent.manual_resource_prediction.monday_schedule == null || alltrue([for item in v.stateful_agent.manual_resource_prediction.monday_schedule : (item.count >= 0)])))
+      )
+    ])
+    error_message = "must be at least 0"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.stateful_agent == null || (v.stateful_agent.manual_resource_prediction == null || (v.stateful_agent.manual_resource_prediction.tuesday_schedule == null || alltrue([for item in v.stateful_agent.manual_resource_prediction.tuesday_schedule : (can(regex("^([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d$", item.time)))])))
+      )
+    ])
+    error_message = "must be a valid 24-hour time in format HH:MM:SS"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.stateful_agent == null || (v.stateful_agent.manual_resource_prediction == null || (v.stateful_agent.manual_resource_prediction.tuesday_schedule == null || alltrue([for item in v.stateful_agent.manual_resource_prediction.tuesday_schedule : (item.count >= 0)])))
+      )
+    ])
+    error_message = "must be at least 0"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.stateful_agent == null || (v.stateful_agent.manual_resource_prediction == null || (v.stateful_agent.manual_resource_prediction.wednesday_schedule == null || alltrue([for item in v.stateful_agent.manual_resource_prediction.wednesday_schedule : (can(regex("^([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d$", item.time)))])))
+      )
+    ])
+    error_message = "must be a valid 24-hour time in format HH:MM:SS"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.stateful_agent == null || (v.stateful_agent.manual_resource_prediction == null || (v.stateful_agent.manual_resource_prediction.wednesday_schedule == null || alltrue([for item in v.stateful_agent.manual_resource_prediction.wednesday_schedule : (item.count >= 0)])))
+      )
+    ])
+    error_message = "must be at least 0"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.stateful_agent == null || (v.stateful_agent.manual_resource_prediction == null || (v.stateful_agent.manual_resource_prediction.thursday_schedule == null || alltrue([for item in v.stateful_agent.manual_resource_prediction.thursday_schedule : (can(regex("^([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d$", item.time)))])))
+      )
+    ])
+    error_message = "must be a valid 24-hour time in format HH:MM:SS"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.stateful_agent == null || (v.stateful_agent.manual_resource_prediction == null || (v.stateful_agent.manual_resource_prediction.thursday_schedule == null || alltrue([for item in v.stateful_agent.manual_resource_prediction.thursday_schedule : (item.count >= 0)])))
+      )
+    ])
+    error_message = "must be at least 0"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.stateful_agent == null || (v.stateful_agent.manual_resource_prediction == null || (v.stateful_agent.manual_resource_prediction.friday_schedule == null || alltrue([for item in v.stateful_agent.manual_resource_prediction.friday_schedule : (can(regex("^([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d$", item.time)))])))
+      )
+    ])
+    error_message = "must be a valid 24-hour time in format HH:MM:SS"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.stateful_agent == null || (v.stateful_agent.manual_resource_prediction == null || (v.stateful_agent.manual_resource_prediction.friday_schedule == null || alltrue([for item in v.stateful_agent.manual_resource_prediction.friday_schedule : (item.count >= 0)])))
+      )
+    ])
+    error_message = "must be at least 0"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.stateful_agent == null || (v.stateful_agent.manual_resource_prediction == null || (v.stateful_agent.manual_resource_prediction.saturday_schedule == null || alltrue([for item in v.stateful_agent.manual_resource_prediction.saturday_schedule : (can(regex("^([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d$", item.time)))])))
+      )
+    ])
+    error_message = "must be a valid 24-hour time in format HH:MM:SS"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.stateful_agent == null || (v.stateful_agent.manual_resource_prediction == null || (v.stateful_agent.manual_resource_prediction.saturday_schedule == null || alltrue([for item in v.stateful_agent.manual_resource_prediction.saturday_schedule : (item.count >= 0)])))
+      )
+    ])
+    error_message = "must be at least 0"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.stateful_agent == null || (v.stateful_agent.automatic_resource_prediction == null || (v.stateful_agent.automatic_resource_prediction.prediction_preference == null || (contains(["Balanced", "BestPerformance", "MoreCostEffective", "MorePerformance", "MostCostEffective"], v.stateful_agent.automatic_resource_prediction.prediction_preference))))
+      )
+    ])
+    error_message = "must be one of: Balanced, BestPerformance, MoreCostEffective, MorePerformance, MostCostEffective"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.stateless_agent == null || (v.stateless_agent.manual_resource_prediction == null || (v.stateless_agent.manual_resource_prediction.all_week_schedule == null || (v.stateless_agent.manual_resource_prediction.all_week_schedule >= 1)))
+      )
+    ])
+    error_message = "must be at least 1"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.stateless_agent == null || (v.stateless_agent.manual_resource_prediction == null || (v.stateless_agent.manual_resource_prediction.sunday_schedule == null || alltrue([for item in v.stateless_agent.manual_resource_prediction.sunday_schedule : (can(regex("^([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d$", item.time)))])))
+      )
+    ])
+    error_message = "must be a valid 24-hour time in format HH:MM:SS"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.stateless_agent == null || (v.stateless_agent.manual_resource_prediction == null || (v.stateless_agent.manual_resource_prediction.sunday_schedule == null || alltrue([for item in v.stateless_agent.manual_resource_prediction.sunday_schedule : (item.count >= 0)])))
+      )
+    ])
+    error_message = "must be at least 0"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.stateless_agent == null || (v.stateless_agent.manual_resource_prediction == null || (v.stateless_agent.manual_resource_prediction.monday_schedule == null || alltrue([for item in v.stateless_agent.manual_resource_prediction.monday_schedule : (can(regex("^([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d$", item.time)))])))
+      )
+    ])
+    error_message = "must be a valid 24-hour time in format HH:MM:SS"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.stateless_agent == null || (v.stateless_agent.manual_resource_prediction == null || (v.stateless_agent.manual_resource_prediction.monday_schedule == null || alltrue([for item in v.stateless_agent.manual_resource_prediction.monday_schedule : (item.count >= 0)])))
+      )
+    ])
+    error_message = "must be at least 0"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.stateless_agent == null || (v.stateless_agent.manual_resource_prediction == null || (v.stateless_agent.manual_resource_prediction.tuesday_schedule == null || alltrue([for item in v.stateless_agent.manual_resource_prediction.tuesday_schedule : (can(regex("^([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d$", item.time)))])))
+      )
+    ])
+    error_message = "must be a valid 24-hour time in format HH:MM:SS"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.stateless_agent == null || (v.stateless_agent.manual_resource_prediction == null || (v.stateless_agent.manual_resource_prediction.tuesday_schedule == null || alltrue([for item in v.stateless_agent.manual_resource_prediction.tuesday_schedule : (item.count >= 0)])))
+      )
+    ])
+    error_message = "must be at least 0"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.stateless_agent == null || (v.stateless_agent.manual_resource_prediction == null || (v.stateless_agent.manual_resource_prediction.wednesday_schedule == null || alltrue([for item in v.stateless_agent.manual_resource_prediction.wednesday_schedule : (can(regex("^([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d$", item.time)))])))
+      )
+    ])
+    error_message = "must be a valid 24-hour time in format HH:MM:SS"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.stateless_agent == null || (v.stateless_agent.manual_resource_prediction == null || (v.stateless_agent.manual_resource_prediction.wednesday_schedule == null || alltrue([for item in v.stateless_agent.manual_resource_prediction.wednesday_schedule : (item.count >= 0)])))
+      )
+    ])
+    error_message = "must be at least 0"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.stateless_agent == null || (v.stateless_agent.manual_resource_prediction == null || (v.stateless_agent.manual_resource_prediction.thursday_schedule == null || alltrue([for item in v.stateless_agent.manual_resource_prediction.thursday_schedule : (can(regex("^([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d$", item.time)))])))
+      )
+    ])
+    error_message = "must be a valid 24-hour time in format HH:MM:SS"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.stateless_agent == null || (v.stateless_agent.manual_resource_prediction == null || (v.stateless_agent.manual_resource_prediction.thursday_schedule == null || alltrue([for item in v.stateless_agent.manual_resource_prediction.thursday_schedule : (item.count >= 0)])))
+      )
+    ])
+    error_message = "must be at least 0"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.stateless_agent == null || (v.stateless_agent.manual_resource_prediction == null || (v.stateless_agent.manual_resource_prediction.friday_schedule == null || alltrue([for item in v.stateless_agent.manual_resource_prediction.friday_schedule : (can(regex("^([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d$", item.time)))])))
+      )
+    ])
+    error_message = "must be a valid 24-hour time in format HH:MM:SS"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.stateless_agent == null || (v.stateless_agent.manual_resource_prediction == null || (v.stateless_agent.manual_resource_prediction.friday_schedule == null || alltrue([for item in v.stateless_agent.manual_resource_prediction.friday_schedule : (item.count >= 0)])))
+      )
+    ])
+    error_message = "must be at least 0"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.stateless_agent == null || (v.stateless_agent.manual_resource_prediction == null || (v.stateless_agent.manual_resource_prediction.saturday_schedule == null || alltrue([for item in v.stateless_agent.manual_resource_prediction.saturday_schedule : (can(regex("^([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d$", item.time)))])))
+      )
+    ])
+    error_message = "must be a valid 24-hour time in format HH:MM:SS"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.stateless_agent == null || (v.stateless_agent.manual_resource_prediction == null || (v.stateless_agent.manual_resource_prediction.saturday_schedule == null || alltrue([for item in v.stateless_agent.manual_resource_prediction.saturday_schedule : (item.count >= 0)])))
+      )
+    ])
+    error_message = "must be at least 0"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.stateless_agent == null || (v.stateless_agent.automatic_resource_prediction == null || (v.stateless_agent.automatic_resource_prediction.prediction_preference == null || (contains(["Balanced", "BestPerformance", "MoreCostEffective", "MorePerformance", "MostCostEffective"], v.stateless_agent.automatic_resource_prediction.prediction_preference))))
+      )
+    ])
+    error_message = "must be one of: Balanced, BestPerformance, MoreCostEffective, MorePerformance, MostCostEffective"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.work_folder == null || (length(v.work_folder) > 0)
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.tags == null || (length(v.tags) <= 50)
+      )
+    ])
+    error_message = "[from tags.Validate: invalid when len(value) > 50]"
+  }
+  # Note: 30 additional provider-side validators are enforced at apply time but not mirrored as validation{} blocks here (bespoke or non-mechanically-translatable).
 }
 
