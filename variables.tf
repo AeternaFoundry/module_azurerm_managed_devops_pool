@@ -301,6 +301,14 @@ EOT
   validation {
     condition = alltrue([
       for k, v in var.managed_devops_pools : (
+        length(trimspace(v.location)) > 0
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
         alltrue([for item in v.azure_devops_organization.organization : ((can(regex("[a-zA-Z0-9]$", item.url))))])
       )
     ])
@@ -328,7 +336,7 @@ EOT
         v.azure_devops_organization.permission == null || (contains(["CreatorOnly", "Inherit", "SpecificAccounts"], v.azure_devops_organization.permission.kind))
       )
     ])
-    error_message = "must be one of: CreatorOnly, Inherit, SpecificAccounts"
+    error_message = "must be one of: \"CreatorOnly\", \"Inherit\", \"SpecificAccounts\""
   }
   validation {
     condition = alltrue([
@@ -357,6 +365,14 @@ EOT
   validation {
     condition = alltrue([
       for k, v in var.managed_devops_pools : (
+        alltrue([for item in v.virtual_machine_scale_set_fabric.image : (item.id == null || (can(regex("^(/[^/]+/[^/]+)+$", item.id))))])
+      )
+    ])
+    error_message = "must be a valid Azure resource ID"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
         alltrue([for item in v.virtual_machine_scale_set_fabric.image : (item.well_known_image_name == null || (length(item.well_known_image_name) > 0))])
       )
     ])
@@ -376,7 +392,15 @@ EOT
         v.virtual_machine_scale_set_fabric.os_disk_storage_account_type == null || (contains(["Premium", "Standard", "StandardSSD"], v.virtual_machine_scale_set_fabric.os_disk_storage_account_type))
       )
     ])
-    error_message = "must be one of: Premium, Standard, StandardSSD"
+    error_message = "must be one of: \"Premium\", \"Standard\", \"StandardSSD\""
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.virtual_machine_scale_set_fabric.subnet_id == null || (can(regex("^(/[^/]+/[^/]+)+$", v.virtual_machine_scale_set_fabric.subnet_id)))
+      )
+    ])
+    error_message = "must be a valid Azure resource ID"
   }
   validation {
     condition = alltrue([
@@ -392,7 +416,7 @@ EOT
         v.virtual_machine_scale_set_fabric.security == null || (v.virtual_machine_scale_set_fabric.security.key_vault_management == null || (v.virtual_machine_scale_set_fabric.security.key_vault_management.certificate_store_name == null || (contains(["My", "Root"], v.virtual_machine_scale_set_fabric.security.key_vault_management.certificate_store_name))))
       )
     ])
-    error_message = "must be one of: My, Root"
+    error_message = "must be one of: \"My\", \"Root\""
   }
   validation {
     condition = alltrue([
@@ -400,7 +424,7 @@ EOT
         v.virtual_machine_scale_set_fabric.storage == null || (v.virtual_machine_scale_set_fabric.storage.caching == null || (contains(["ReadOnly", "ReadWrite"], v.virtual_machine_scale_set_fabric.storage.caching)))
       )
     ])
-    error_message = "must be one of: ReadOnly, ReadWrite"
+    error_message = "must be one of: \"ReadOnly\", \"ReadWrite\""
   }
   validation {
     condition = alltrue([
@@ -424,7 +448,7 @@ EOT
         v.virtual_machine_scale_set_fabric.storage == null || (v.virtual_machine_scale_set_fabric.storage.storage_account_type == null || (contains(["Premium_LRS", "Premium_ZRS", "Standard_LRS", "StandardSSD_LRS", "StandardSSD_ZRS"], v.virtual_machine_scale_set_fabric.storage.storage_account_type)))
       )
     ])
-    error_message = "must be one of: Premium_LRS, Premium_ZRS, Standard_LRS, StandardSSD_LRS, StandardSSD_ZRS"
+    error_message = "must be one of: \"Premium_LRS\", \"Premium_ZRS\", \"Standard_LRS\", \"StandardSSD_LRS\", \"StandardSSD_ZRS\""
   }
   validation {
     condition = alltrue([
@@ -432,7 +456,15 @@ EOT
         v.identity == null || (contains(["UserAssigned"], v.identity.type))
       )
     ])
-    error_message = "must be one of: UserAssigned"
+    error_message = "must be one of: \"UserAssigned\""
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.managed_devops_pools : (
+        v.identity == null || (alltrue([for x in v.identity.identity_ids : can(regex("^(/[^/]+/[^/]+)+$", x))]))
+      )
+    ])
+    error_message = "must be a valid Azure resource ID"
   }
   validation {
     condition = alltrue([
@@ -560,7 +592,7 @@ EOT
         v.stateful_agent == null || (v.stateful_agent.automatic_resource_prediction == null || (v.stateful_agent.automatic_resource_prediction.prediction_preference == null || (contains(["Balanced", "BestPerformance", "MoreCostEffective", "MorePerformance", "MostCostEffective"], v.stateful_agent.automatic_resource_prediction.prediction_preference))))
       )
     ])
-    error_message = "must be one of: Balanced, BestPerformance, MoreCostEffective, MorePerformance, MostCostEffective"
+    error_message = "must be one of: \"Balanced\", \"BestPerformance\", \"MoreCostEffective\", \"MorePerformance\", \"MostCostEffective\""
   }
   validation {
     condition = alltrue([
@@ -688,7 +720,7 @@ EOT
         v.stateless_agent == null || (v.stateless_agent.automatic_resource_prediction == null || (v.stateless_agent.automatic_resource_prediction.prediction_preference == null || (contains(["Balanced", "BestPerformance", "MoreCostEffective", "MorePerformance", "MostCostEffective"], v.stateless_agent.automatic_resource_prediction.prediction_preference))))
       )
     ])
-    error_message = "must be one of: Balanced, BestPerformance, MoreCostEffective, MorePerformance, MostCostEffective"
+    error_message = "must be one of: \"Balanced\", \"BestPerformance\", \"MoreCostEffective\", \"MorePerformance\", \"MostCostEffective\""
   }
   validation {
     condition = alltrue([
@@ -706,6 +738,6 @@ EOT
     ])
     error_message = "[from tags.Validate: invalid when len(value) > 50]"
   }
-  # Note: 30 additional provider-side validators are enforced at apply time but not mirrored as validation{} blocks here (bespoke or non-mechanically-translatable).
+  # Note: 23 additional provider-side validators are enforced at apply time but not mirrored as validation{} blocks here (bespoke or non-mechanically-translatable).
 }
 
